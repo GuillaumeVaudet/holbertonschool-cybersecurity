@@ -1,2 +1,2 @@
 #!/bin/bash
-ss -lnt4p | awk -v port="$1" '{split($4,a,":")} NR>1 && a[2]==port {split($6,b,"\""); print b[2]}'
+lsof -i :$1 | awk 'NR>1 {print $1}'
