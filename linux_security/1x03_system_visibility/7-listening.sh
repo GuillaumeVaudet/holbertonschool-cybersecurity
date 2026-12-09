@@ -1,2 +1,2 @@
 #!/bin/bash
-ss -t4lnH | awk '{print $4}' | cut -d: -f2 | sort -n
+ss -lnt4 | awk 'NR>1 {print $4}' | cut -d: -f2 | sort -n
