@@ -20,4 +20,22 @@ check_services() {
 	done
 }
 
+check_integrity() {
+	for file in "${FILES_TO_WATCH[@]}"; do
+		base=$(basename "$file")
+		gold="/var/backups/sentinel/$base.gold"
+
+		hash_file=$(md5sum "$file" | awk '{print $1}')
+		hash_gold=$(md5sum "$gold" | awk '{print $1}')
+
+		if [ "$hash_file" = "$hash_gold" ]; then
+			echo "OK: $file integrity verified"
+		else
+			cp $gold $file
+			echo "FIXED: Restored $file"
+		fi
+	done
+}
+
 check_services
+check_integrity
