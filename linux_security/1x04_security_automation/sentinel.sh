@@ -61,7 +61,7 @@ check_integrity() {
 check_ports() {
 local port allowed allowed_port
 
-for port in $(ss -ltnp | awk 'NR>1 {split($4,a,":"); print a[2]}'); do
+for port in $(ss -lntp | awk 'NR>1 {split($4,a,":"); print a[2]}'); do
 	allowed=false
 
 	for allowed_port in "${ALLOWED_PORTS[@]}"; do
