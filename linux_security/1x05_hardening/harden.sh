@@ -42,3 +42,4 @@ done
 
 configure_firewall
 harden_kernel
+harden_ssh
