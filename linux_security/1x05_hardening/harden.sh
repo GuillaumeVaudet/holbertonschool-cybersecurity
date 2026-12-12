@@ -40,3 +40,5 @@ for name in "network" "ssh" "identity" "system"; do
 	source "$file"
 done
 
+configure_firewall
+harden_kernel
