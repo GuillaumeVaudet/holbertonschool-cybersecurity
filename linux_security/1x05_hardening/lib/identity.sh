@@ -13,7 +13,7 @@ lock_root() {
 	fi
 }
 
-# I-01: maximum password age for new accounts (login.defs)
+# I-01: maximum password age for new and existing accounts (login.defs)
 set_password_aging() {
 	local uid_min uid_max user
 
@@ -36,11 +36,89 @@ set_password_aging() {
 	done
 }
 
-# I-01
-# set_password_quality() {}
+# Set a "key = value" option in pwquality.conf, without duplicating lines
+set_pwquality_option() {
+	local key
+	local value
+	key="$1"
+	value="$2"
 
-# I-02:
-# set_account_lockout() {}
+	if grep -qs "^${key}" "$PWQUALITY_CONF_FILE"; then
+		sed -i "s/^${key}.*/${key} = ${value}/" "$PWQUALITY_CONF_FILE"
+	else
+		echo "${key} = ${value}" >> "$PWQUALITY_CONF_FILE"
+	fi
 
+	log "[I-01] pwquality ${key} = ${value}"
+}
+
+# I-01: password length and complexity (pam_pwquality)
+set_password_quality() {
+	if ! dpkg -s "$PWQUALITY_PACKAGE" > /dev/null 2>&1; then
+		if DEBIAN_FRONTEND=noninteractive apt-get install -y "$PWQUALITY_PACKAGE" > /dev/null 2>&1; then
+			log "[I-01] Package $PWQUALITY_PACKAGE installed"
+		else
+			log "ERROR: [I-01] Failed to install $PWQUALITY_PACKAGE"
+			echo "ERROR: failed to install $PWQUALITY_PACKAGE" >&2
+			return 1
+		fi
+	fi
+
+	set_pwquality_option minlen "$PASS_MIN_LEN"
+	set_pwquality_option ucredit "$PASS_UCREDIT"
+	set_pwquality_option lcredit "$PASS_LCREDIT"
+	set_pwquality_option dcredit "$PASS_DCREDIT"
+	set_pwquality_option ocredit "$PASS_OCREDIT"
+}
+
+# Set a "key = value" option in faillock.conf, without duplicating lines
+set_faillock_option() {
+	local key="$1"
+	local value="$2"
+
+	if grep -qs "^${key}" "$FAILLOCK_CONF_FILE"; then
+		sed -i "s/^${key}.*/${key} = ${value}/" "$FAILLOCK_CONF_FILE"
+	else
+		echo "${key} = ${value}" >> "$FAILLOCK_CONF_FILE"
+	fi
+
+	log "[I-02] faillock ${key} = ${value}"
+}
+
+# I-02: lock accounts after FAIL_LOCK_ATTEMPTS failed logins (pam_faillock)
+set_account_lockout() {
+	# Profile 1: count failures after pam_unix (low priority = placed after)
+	cat > "${PAM_CONFIGS_DIR}/faillock" << EOF
+Name: Enable pam_faillock to deny access
+Default: yes
+Priority: 0
+Auth-Type: Primary
+Auth:
+	[default=die] pam_faillock.so authfail
+EOF
+
+	# Profile 2: refuse locked accounts before pam_unix (high priority = placed before)
+	cat > "${PAM_CONFIGS_DIR}/faillock_notify" << EOF
+Name: Notify of failed login attempts and reset count upon success
+Default: yes
+Priority: 1024
+Auth-Type: Primary
+Auth:
+	requisite pam_faillock.so preauth
+Account-Type: Primary
+Account:
+	required pam_faillock.so
+EOF
+
+	if DEBIAN_FRONTEND=noninteractive pam-auth-update --enable faillock faillock_notify; then
+		log "[I-02] pam_faillock enabled in PAM stack"
+	else
+		log "ERROR: [I-02] pam-auth-update failed"
+		echo "ERROR: pam-auth-update failed" >&2
+		return 1
+	fi
+
+	set_faillock_option deny "$FAIL_LOCK_ATTEMPTS"
+}
 # I-03:
 # cleanup_users() {}

@@ -45,3 +45,4 @@ harden_kernel
 harden_ssh
 lock_root
 set_password_aging
+set_password_quality
