@@ -43,3 +43,5 @@ done
 configure_firewall
 harden_kernel
 harden_ssh
+lock_root
+set_password_aging
